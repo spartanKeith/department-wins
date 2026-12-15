@@ -128,6 +128,16 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
 .go:disabled{opacity:.6}.err{font-weight:700;margin:0;max-width:none;background:var(--of);color:var(--re);border-radius:14px;padding:10px 16px}
 .hp{position:absolute;left:-9999px}
 a{color:inherit}
+.lb{display:block;font-size:15px;margin-bottom:8px}
+.shots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.shots>*{position:relative;aspect-ratio:4/5;border-radius:12px;overflow:hidden;border:1.5px solid currentColor;background:transparent;color:inherit;padding:0;font:400 clamp(24px,5vw,38px)/1 Anton,Impact,sans-serif}
+.shots button.add{border-style:dashed;cursor:pointer}.shots button.add:hover{background:var(--fg);color:var(--bg)}
+.shots img{width:100%;height:100%;object-fit:cover;display:block}.shots span{position:absolute;inset:auto 4px 6px;font:500 12px/1.2 "Inter Tight",sans-serif;overflow-wrap:anywhere}
+.x{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:transparent;color:#fff;cursor:pointer;display:grid;place-items:center}.x::before{content:"×";width:26px;height:26px;border-radius:50%;background:#08080c;font:700 18px/25px "Inter Tight",sans-serif;text-align:center}
+.reps{list-style:none;margin:0;padding:0}.reps li{display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid currentColor;overflow-wrap:anywhere;font-size:15px}.reps .x{position:relative;flex:none}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.alt.sm{min-height:44px;padding:0 18px}
+.ups{list-style:none;margin:0 0 16px;padding:0;border-top:1.5px solid currentColor;font-size:15px}.ups li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1.5px solid rgba(251,248,240,.35)}.ups span{overflow-wrap:anywhere}.ups b{flex:none}.ups .bad{color:#ffb39e}
 .need{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.need li{border:1.5px solid currentColor;border-radius:99px;padding:5px 14px;font-weight:700;font-size:14.5px}
 .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .alt{border:1.5px solid currentColor;background:transparent;color:inherit;min-height:50px;border-radius:99px;font-weight:700;padding:0 24px;cursor:pointer}
@@ -231,14 +241,16 @@ a{color:inherit}
 <div class="in">
 <span class="tag">Photos and files</span>
 <h2 class="d hm" style="color:var(--em)">Now show us <span class="sr">your year</span></h2>
-<ol class="top st" style="margin-top:6px">
-<li><span>1</span>3 to 5 original photos</li>
-<li><span>2</span>Supporting reports</li>
-<li><span>3</span>Short videos (optional)</li></ol>
 <div class="form">
-<p style="margin:0;max-width:56ch">Put them in the shared folder<span id="folder"></span>, then paste the link to your files here.</p>
-<label>Link to your files<input form="f" id="files" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://"></label>
-<small>Not ready yet? Leave it blank and add them to the folder later.</small>
+<div><b class="lb">Photos, 3 to 5</b>
+<div class="shots" id="shots"></div><input type="file" id="pick" accept="image/*" multiple hidden></div>
+<div class="duo"><div><b class="lb">Supporting reports</b>
+<ul class="reps" id="reps"></ul><button class="alt sm" type="button" id="addrep">Add a report</button><input type="file" id="pickrep" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv" multiple hidden></div>
+<div><b class="lb">Short videos (optional)</b>
+<ul class="reps" id="vids"></ul><button class="alt sm" type="button" id="addvid">Add a video</button><input type="file" id="pickvid" accept="video/*" multiple hidden></div></div>
+<label>Link for a bigger video (optional)<input form="f" id="files" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://"></label>
+<p class="err" id="ferr" role="alert" hidden></p>
+<small>Up to 20 MB per photo or report and 25 MB per video. If you allow publishing on the next step, your photos and videos may be used too, so please check with the people in them.</small>
 <button class="go" type="button" data-next>Next ↓</button>
 </div></div></section>
 
@@ -256,8 +268,8 @@ a{color:inherit}
 <small id="alt" hidden>Trouble sending? <a id="altlink" target="_blank" rel="noopener">Use the Google Form instead</a>.</small>
 </div></div>
 <div id="done" tabindex="-1" hidden><h2 class="d h">Thank you, <span class="sr">Team!</span></h2><p class="lead" id="donemsg"></p>
-<p>Still have photos or reports to add? Put them in the shared folder.</p>
-<div class="row2"><button class="alt" type="button" id="again2">Send another</button></div></div>
+<p class="lead" id="upmsg" role="status" hidden></p><ul class="ups" id="ups" hidden></ul>
+<div class="row2"><button class="go" type="button" id="retry" hidden>Try the failed files again</button><button class="alt" type="button" id="again2">Send another</button></div></div>
 </div></section>
 
 <section class="s" id="share" style="--bg:#08080c;--fg:var(--of);--gl:#ff7a59">
@@ -2584,9 +2596,8 @@ var qrcode = function() {
 <script>
 /* ---------- FILL THESE IN TO GO LIVE (see SETUP.md) ---------- */
 const CONFIG = {
-  API_URL:    'https://script.google.com/macros/s/AKfycbzc8MyG7rZ_tKHWhkAQvuVgSfUtfPEQq9gWihiqDkNMTLjrEFAtU1mavXBNMEnZA_Hy/exec',
-  SITE_URL:   '',  // this website's public address, used for the QR code
-  FOLDER_URL: ''   // optional: link to the shared photo folder
+  API_URL:    'https://script.google.com/macros/s/AKfycbzc8MyG7rZ_tKHWhkAQvuVgSfUtfPEQq9gWihiqDkNMTLjrEFAtU1mavXBNMEnZA_Hy/exec',  // the Apps Script web app address, ends in /exec
+  SITE_URL:   ''   // this website's public address, used for the QR code
 };
 /* ------------------------------------------------------------- */
 {
@@ -2627,31 +2638,94 @@ deck.addEventListener('click',e=>{if(e.target.closest('[data-next]'))go(slides.i
 const draft=store.get('spartan-draft',{});KEYS.forEach(k=>{if(draft[k])$(k).value=draft[k]});
 deck.addEventListener('input',e=>{if(KEYS.includes(e.target.id))store.set('spartan-draft',Object.fromEntries(KEYS.map(k=>[k,$(k).value])))});
 const NEED={department:'Please choose your department.',name:'Please add your name.',ach1:'Please add three achievements.',ach2:'Please add three achievements.',ach3:'Please add three achievements.',challenge:'Please answer question 3.',recognition:'Please answer question 4.',thankful:'Please answer question 5.',commitment:'Please answer question 6.'};
+let photos=[],reports=[],videos=[],busy=false;
 const fail=t=>{$('err').textContent=t;$('err').hidden=false};
 $('f').onsubmit=async e=>{
   e.preventDefault();
   if(document.activeElement?.tagName==='INPUT'&&document.activeElement.type!=='radio'){go(cur+1);document.activeElement.blur();return}
   $('err').hidden=true;document.querySelectorAll('.miss').forEach(x=>x.remove());
+  if(busy)return;
   const d={};for(const k of KEYS)d[k]=$(k).value.trim();
   const m=KEYS.find(k=>NEED[k]&&!d[k]);
   if(m){const p=document.createElement('p');p.className='err miss';p.setAttribute('role','alert');p.textContent=NEED[m]+' Then go back to the last step to send.';$(m).closest('.form').append(p);show($(m).closest('.s'),true);$(m).focus({preventScroll:true});return}
   d.consent=document.querySelector('[name=consent]:checked')?.value;
   if(!d.consent)return fail('Please choose whether we may publish your answers.');
   d.website=$('website').value;
+  let token='';
   if(live){
     $('send').disabled=true;$('send').textContent='Sending…';
-    try{const r=await(await fetch(CONFIG.API_URL,{method:'POST',body:JSON.stringify(d)})).json();if(!r.ok)throw 0}
+    try{const r=await(await fetch(CONFIG.API_URL,{method:'POST',body:JSON.stringify(d)})).json();if(!r.ok)throw 0;token=r.token||''}
     catch(x){return fail('We couldn’t confirm your answers were sent. Please check your connection and try again.')}
     finally{$('send').disabled=false;$('send').textContent='Send our story →'}
   }
   $('ask').hidden=true;$('done').hidden=false;
   if(live)store.set('spartan-draft',{});
   const yes=d.consent==='yes';
-  $('donemsg').textContent=live?(yes?'Your story was sent. Dana will review it before anything is shared.':'Your answers were sent and will stay private.'):'Preview only, nothing was sent. On the live site, your answers go to the private Sheet for Dana to review.';
+  $('donemsg').textContent=live?(yes?'Your story was sent. P&C will review it before anything is shared.':'Your answers were sent and will stay private.'):'Preview only, nothing was sent. On the live site, your answers go to the private Sheet for Dana to review.';
   $('done').focus({preventScroll:true});
+  startUploads(token,d);
 };
-$('again2').onclick=()=>{KEYS.forEach(k=>$(k).value='');store.set('spartan-draft',{});$('f').reset();document.querySelectorAll('.miss').forEach(x=>x.remove());$('ask').hidden=false;$('done').hidden=true;show($('voices'))};
-if(/^https:\/\//.test(CONFIG.FOLDER_URL))$('folder').innerHTML=` (<a href="${esc(CONFIG.FOLDER_URL)}" target="_blank" rel="noopener">open it</a>)`;
+$('again2').onclick=()=>{if(busy)return;photos=[];reports=[];videos=[];drawFiles();$('ups').hidden=$('upmsg').hidden=$('retry').hidden=true;KEYS.forEach(k=>$(k).value='');store.set('spartan-draft',{});$('f').reset();document.querySelectorAll('.miss').forEach(x=>x.remove());$('ask').hidden=false;$('done').hidden=true;show($('voices'))};
+
+/* ---------- photos and reports ---------- */
+const MB=1024*1024,VID=['mp4','mov','m4v','webm','3gp'],IMG=['jpg','jpeg','png','webp','heic','heif'],DOC=['pdf','doc','docx','xls','xlsx','ppt','pptx','csv'];
+const ext=f=>(f.name.split('.').pop()||'').toLowerCase();
+const clean=t=>t.trim().replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_+|_+$/g,'');
+const flag=t=>{$('ferr').textContent=t;$('ferr').hidden=!t};
+function drawFiles(){
+  $('shots').querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
+  $('shots').innerHTML=Array.from({length:5},(_,i)=>photos[i]?`<div><img alt=""><span hidden>${esc(photos[i].name)}</span><button class="x" type="button" data-i="${i}" aria-label="Remove photo ${i+1}"></button></div>`:`<button class="add" type="button" aria-label="Add photo ${i+1}">+</button>`).join('');
+  $('shots').querySelectorAll('img').forEach((im,i)=>{im.onerror=()=>{im.hidden=true;im.nextElementSibling.hidden=false};im.src=URL.createObjectURL(photos[i])});
+  for(const [id,list] of [['reps',reports],['vids',videos]])$(id).innerHTML=list.map((f,i)=>`<li><span>${esc(f.name)}</span><button class="x" type="button" data-i="${i}" aria-label="Remove ${esc(f.name)}"></button></li>`).join('');
+  $('addrep').hidden=reports.length>2;$('addvid').hidden=videos.length>1;
+}
+function add(list,max,types,input,what,mb=20){
+  flag('');
+  for(const f of input.files){
+    if(!types.includes(ext(f))){flag(f.name+' is not a type we can accept.');continue}
+    if(f.size>mb*MB){flag(`${f.name} is over ${mb} MB. ${mb>20?'Please paste a link to it instead.':'Please choose a smaller file.'}`);continue}
+    if(list.length>=max){flag(`You can add up to ${max} ${what}.`);break}
+    list.push(f);
+  }
+  input.value='';drawFiles();
+}
+$('shots').onclick=e=>{const x=e.target.closest('.x');if(x){photos.splice(+x.dataset.i,1);drawFiles()}else if(e.target.closest('.add'))$('pick').click()};
+$('reps').onclick=e=>{const x=e.target.closest('.x');if(x){reports.splice(+x.dataset.i,1);drawFiles()}};
+$('vids').onclick=e=>{const x=e.target.closest('.x');if(x){videos.splice(+x.dataset.i,1);drawFiles()}};
+$('addvid').onclick=()=>$('pickvid').click();$('pickvid').onchange=()=>add(videos,2,VID,$('pickvid'),'videos',25);
+$('addrep').onclick=()=>$('pickrep').click();
+$('pick').onchange=()=>add(photos,5,IMG,$('pick'),'photos');$('pickrep').onchange=()=>add(reports,3,DOC,$('pickrep'),'reports');
+drawFiles();
+const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(f)});
+let jobs=[],upToken='';
+const drawJobs=()=>{$('ups').hidden=!jobs.length;$('ups').innerHTML=jobs.map(j=>`<li><span>${esc(j.name)}</span><b${j.state==='Failed'?' class="bad"':''}>${j.state}</b></li>`).join('')};
+const upSay=t=>{$('upmsg').textContent=t;$('upmsg').hidden=!t};
+function startUploads(token,d){
+  const base=clean(d.department)+'_'+clean(d.name);
+  jobs=[...photos.map((f,i)=>({f,kind:'photo',slot:i+1,name:`${base}_${i+1}.${ext(f)}`})),...reports.map((f,i)=>({f,kind:'report',slot:i+1,name:`${base}_report_${i+1}.${ext(f)}`})),...videos.map((f,i)=>({f,kind:'video',slot:i+1,name:`${base}_video_${i+1}.${ext(f)}`}))];
+  jobs.forEach(j=>j.state=live?'Waiting':'Not sent');upToken=token;$('retry').hidden=true;drawJobs();
+  if(!jobs.length)return upSay('');
+  if(!live)return upSay('On the live site, your files would be saved to Google Drive with these names:');
+  runUploads();
+}
+async function runUploads(){
+  busy=true;$('retry').hidden=true;$('again2').disabled=true;upSay('Uploading your files. Please keep this page open.');
+  for(const j of jobs){
+    if(j.state==='Saved')continue;
+    j.state='Uploading…';drawJobs();
+    try{
+      const r=await(await fetch(CONFIG.API_URL,{method:'POST',body:JSON.stringify({action:'upload',token:upToken,kind:j.kind,slot:j.slot,ext:ext(j.f),data:await read(j.f)})})).json();
+      if(!r.ok)throw 0;j.state='Saved';if(r.name)j.name=r.name;
+    }catch(x){j.state='Failed'}
+    drawJobs();
+  }
+  busy=false;$('again2').disabled=false;
+  const bad=jobs.filter(j=>j.state==='Failed').length;
+  $('retry').hidden=!bad;
+  upSay(bad?`Your answers are saved, but ${bad} ${bad===1?'file':'files'} did not upload.`:'All your files are saved.');
+}
+$('retry').onclick=runUploads;
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 
 /* ---------- QR ---------- */
 const link=CONFIG.SITE_URL&&CONFIG.SITE_URL.split('#')[0]+'#voices';
